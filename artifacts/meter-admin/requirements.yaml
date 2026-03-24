@@ -1,0 +1,18 @@
+packages:
+  "recharts": "Data visualization for consumption and revenue charts"
+  "framer-motion": "Smooth page transitions and component animations"
+  "date-fns": "Date formatting for tables and charts"
+  "clsx": "Utility for constructing className strings conditionally"
+  "tailwind-merge": "Utility to merge tailwind classes safely"
+  "react-hook-form": "Form state management"
+  "@hookform/resolvers": "Zod integration for react-hook-form"
+  "zod": "Schema validation for forms"
+
+images:
+  - path: "artifacts/meter-admin/public/images/login-bg.png"
+    description: "Abstract, very dark geometric tech background with subtle glowing cyan and deep blue grid lines, sophisticated admin feel"
+    aspect_ratio: "16:9"
+
+notes:
+  - Using generated Orval hooks from @workspace/api-client-react.
+  - Auth token stored in localStorage and passed via request options to Orval hooks.

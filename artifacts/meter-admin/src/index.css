@@ -1,0 +1,127 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: 'Inter', sans-serif;
+  --font-display: 'Plus Jakarta Sans', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-warning: hsl(var(--warning));
+  --color-warning-foreground: hsl(var(--warning-foreground));
+  --color-success: hsl(var(--success));
+  --color-success-foreground: hsl(var(--success-foreground));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+
+  --color-sidebar: hsl(var(--sidebar-background));
+  --color-sidebar-foreground: hsl(var(--sidebar-foreground));
+  --color-sidebar-border: hsl(var(--sidebar-border));
+  --color-sidebar-accent: hsl(var(--sidebar-accent));
+  --color-sidebar-accent-foreground: hsl(var(--sidebar-accent-foreground));
+
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.5rem;
+}
+
+:root {
+  /* Force Dark Mode for Admin Dashboard */
+  --background: 240 10% 4%; /* Very dark gray, almost black #09090b */
+  --foreground: 0 0% 98%;   /* Almost white */
+  
+  --card: 240 10% 6%;       /* Slightly lighter than bg #0f0f11 */
+  --card-foreground: 0 0% 98%;
+  
+  --popover: 240 10% 6%;
+  --popover-foreground: 0 0% 98%;
+  
+  --primary: 188 86% 53%;   /* Electric Cyan #06b6d4 - tech utility feel */
+  --primary-foreground: 240 10% 4%;
+  
+  --secondary: 240 4% 16%;  /* Dark slate */
+  --secondary-foreground: 0 0% 98%;
+  
+  --muted: 240 5% 16%;
+  --muted-foreground: 240 5% 65%; /* Gray text for secondary info */
+  
+  --accent: 188 86% 15%;    /* Dark cyan for hover states */
+  --accent-foreground: 188 86% 53%;
+  
+  --destructive: 346 87% 60%; /* Pinkish red #fb3a5d */
+  --destructive-foreground: 0 0% 98%;
+
+  --warning: 38 92% 50%;      /* Orange */
+  --warning-foreground: 240 10% 4%;
+
+  --success: 152 69% 45%;     /* Emerald */
+  --success-foreground: 240 10% 4%;
+  
+  --border: 240 6% 14%;     /* Subtle borders #222225 */
+  --input: 240 6% 14%;
+  --ring: 188 86% 53%;
+
+  --sidebar-background: 240 10% 4%;
+  --sidebar-foreground: 240 5% 65%;
+  --sidebar-border: 240 6% 14%;
+  --sidebar-accent: 240 6% 12%;
+  --sidebar-accent-foreground: 0 0% 98%;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased selection:bg-primary/30 selection:text-primary-foreground;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+    @apply tracking-tight font-semibold text-foreground;
+  }
+}
+
+/* Custom scrollbar for data dense tables */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  @apply bg-muted rounded-full;
+}
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-muted-foreground/50;
+}
+
+/* Recharts styling overrides for dark mode */
+.recharts-cartesian-grid-horizontal line,
+.recharts-cartesian-grid-vertical line {
+  stroke: hsl(var(--border));
+}
+.recharts-text {
+  fill: hsl(var(--muted-foreground));
+  font-family: var(--font-sans);
+  font-size: 12px;
+}

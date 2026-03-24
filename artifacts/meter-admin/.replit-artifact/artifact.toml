@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/admin/"
+title = "Meter Admin Dashboard"
+version = "1.0.0"
+id = "artifacts/meter-admin"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/admin/" ]
+localPort = 21636
+
+[services.development]
+run = "pnpm --filter @workspace/meter-admin run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/meter-admin", "run", "build" ]
+publicDir = "artifacts/meter-admin/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21636"
+BASE_PATH = "/admin/"

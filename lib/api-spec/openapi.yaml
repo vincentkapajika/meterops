@@ -1,22 +1,37 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Meter Management Platform API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Authentication
+  - name: meters
+    description: Meter management
+  - name: readings
+    description: Meter readings and consumption
+  - name: recharges
+    description: Meter recharge/top-up
+  - name: payments
+    description: Payment processing
+  - name: users
+    description: User management
+  - name: alerts
+    description: Alert configuration
+  - name: admin
+    description: Admin operations
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +39,466 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Login user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/register:
+    post:
+      operationId: register
+      tags: [auth]
+      summary: Register new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: Registration successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Logout user
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get current user
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /meters:
+    get:
+      operationId: getMeters
+      tags: [meters]
+      summary: Get all meters (admin) or user meters
+      parameters:
+        - in: query
+          name: userId
+          schema:
+            type: integer
+          description: Filter by user ID (admin only)
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [active, inactive, error, disconnected]
+      responses:
+        "200":
+          description: List of meters
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Meter"
+
+    post:
+      operationId: createMeter
+      tags: [meters]
+      summary: Create/load a new meter (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateMeterRequest"
+      responses:
+        "201":
+          description: Meter created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Meter"
+
+  /meters/{meterId}:
+    get:
+      operationId: getMeter
+      tags: [meters]
+      summary: Get meter by ID
+      parameters:
+        - in: path
+          name: meterId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Meter details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Meter"
+        "404":
+          description: Meter not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    patch:
+      operationId: updateMeter
+      tags: [meters]
+      summary: Update meter (admin)
+      parameters:
+        - in: path
+          name: meterId
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMeterRequest"
+      responses:
+        "200":
+          description: Meter updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Meter"
+
+  /meters/{meterId}/assign:
+    post:
+      operationId: assignMeter
+      tags: [meters]
+      summary: Assign meter to a customer (admin)
+      parameters:
+        - in: path
+          name: meterId
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignMeterRequest"
+      responses:
+        "200":
+          description: Meter assigned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Meter"
+
+  /meters/{meterId}/clear-error:
+    post:
+      operationId: clearMeterError
+      tags: [meters]
+      summary: Clear meter error state (admin)
+      parameters:
+        - in: path
+          name: meterId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Error cleared
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Meter"
+
+  /meters/lookup/{meterNumber}:
+    get:
+      operationId: lookupMeterByNumber
+      tags: [meters]
+      summary: Lookup meter by meter number
+      parameters:
+        - in: path
+          name: meterNumber
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Meter found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Meter"
+        "404":
+          description: Meter not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /meters/{meterId}/readings:
+    get:
+      operationId: getMeterReadings
+      tags: [readings]
+      summary: Get consumption readings for a meter
+      parameters:
+        - in: path
+          name: meterId
+          required: true
+          schema:
+            type: integer
+        - in: query
+          name: period
+          schema:
+            type: string
+            enum: [hour, day, week, month]
+            default: day
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 100
+      responses:
+        "200":
+          description: Meter readings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MeterReading"
+
+    post:
+      operationId: addMeterReading
+      tags: [readings]
+      summary: Add a meter reading (simulated for demo)
+      parameters:
+        - in: path
+          name: meterId
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddReadingRequest"
+      responses:
+        "201":
+          description: Reading added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeterReading"
+
+  /meters/{meterId}/stats:
+    get:
+      operationId: getMeterStats
+      tags: [readings]
+      summary: Get consumption stats for a meter
+      parameters:
+        - in: path
+          name: meterId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Meter stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeterStats"
+
+  /recharges:
+    get:
+      operationId: getRecharges
+      tags: [recharges]
+      summary: Get recharge history
+      parameters:
+        - in: query
+          name: meterId
+          schema:
+            type: integer
+        - in: query
+          name: userId
+          schema:
+            type: integer
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 50
+      responses:
+        "200":
+          description: List of recharges
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Recharge"
+
+    post:
+      operationId: createRecharge
+      tags: [recharges]
+      summary: Create a meter recharge/purchase token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRechargeRequest"
+      responses:
+        "201":
+          description: Recharge created with token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Recharge"
+
+  /recharges/{rechargeId}:
+    get:
+      operationId: getRecharge
+      tags: [recharges]
+      summary: Get recharge by ID
+      parameters:
+        - in: path
+          name: rechargeId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Recharge details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Recharge"
+
+  /alerts:
+    get:
+      operationId: getAlerts
+      tags: [alerts]
+      summary: Get user alerts for their meters
+      responses:
+        "200":
+          description: List of alerts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Alert"
+
+    post:
+      operationId: createAlert
+      tags: [alerts]
+      summary: Create threshold alert
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAlertRequest"
+      responses:
+        "201":
+          description: Alert created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Alert"
+
+  /alerts/{alertId}:
+    delete:
+      operationId: deleteAlert
+      tags: [alerts]
+      summary: Delete an alert
+      parameters:
+        - in: path
+          name: alertId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Alert deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /users:
+    get:
+      operationId: getUsers
+      tags: [users]
+      summary: Get all users (admin)
+      responses:
+        "200":
+          description: List of users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/User"
+
+  /admin/stats:
+    get:
+      operationId: getAdminStats
+      tags: [admin]
+      summary: Get admin dashboard statistics
+      responses:
+        "200":
+          description: Admin statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminStats"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +509,422 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+      required:
+        - error
+
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+      required:
+        - success
+
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 6
+      required:
+        - email
+        - password
+
+    RegisterRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 6
+        phone:
+          type: string
+      required:
+        - name
+        - email
+        - password
+
+    AuthResponse:
+      type: object
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        token:
+          type: string
+      required:
+        - user
+        - token
+
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        role:
+          type: string
+          enum: [customer, admin]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - email
+        - role
+        - createdAt
+
+    Meter:
+      type: object
+      properties:
+        id:
+          type: integer
+        meterNumber:
+          type: string
+        location:
+          type: string
+        status:
+          type: string
+          enum: [active, inactive, error, disconnected]
+        errorCode:
+          type: string
+          nullable: true
+        errorMessage:
+          type: string
+          nullable: true
+        balance:
+          type: number
+          description: Remaining credit in cubic meters
+        totalConsumption:
+          type: number
+          description: Total consumption in cubic meters
+        userId:
+          type: integer
+          nullable: true
+        userName:
+          type: string
+          nullable: true
+        lastReading:
+          type: number
+          nullable: true
+        lastReadingAt:
+          type: string
+          format: date-time
+          nullable: true
+        thresholdAlert:
+          type: number
+          nullable: true
+          description: Alert threshold in cubic meters
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - meterNumber
+        - location
+        - status
+        - balance
+        - totalConsumption
+        - createdAt
+
+    CreateMeterRequest:
+      type: object
+      properties:
+        meterNumber:
+          type: string
+        location:
+          type: string
+        thresholdAlert:
+          type: number
+          nullable: true
+      required:
+        - meterNumber
+        - location
+
+    UpdateMeterRequest:
+      type: object
+      properties:
+        location:
+          type: string
+        status:
+          type: string
+          enum: [active, inactive, error, disconnected]
+        thresholdAlert:
+          type: number
+          nullable: true
+
+    AssignMeterRequest:
+      type: object
+      properties:
+        userId:
+          type: integer
+          nullable: true
+      required:
+        - userId
+
+    MeterReading:
+      type: object
+      properties:
+        id:
+          type: integer
+        meterId:
+          type: integer
+        reading:
+          type: number
+          description: Reading value in cubic meters
+        consumption:
+          type: number
+          description: Consumption since last reading in cubic meters
+        recordedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - meterId
+        - reading
+        - consumption
+        - recordedAt
+
+    AddReadingRequest:
+      type: object
+      properties:
+        reading:
+          type: number
+        consumption:
+          type: number
+      required:
+        - reading
+        - consumption
+
+    MeterStats:
+      type: object
+      properties:
+        meterId:
+          type: integer
+        todayConsumption:
+          type: number
+        weekConsumption:
+          type: number
+        monthConsumption:
+          type: number
+        averageDailyConsumption:
+          type: number
+        balance:
+          type: number
+        totalRecharges:
+          type: integer
+        lastRechargeAmount:
+          type: number
+          nullable: true
+        lastRechargeAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+        - meterId
+        - todayConsumption
+        - weekConsumption
+        - monthConsumption
+        - averageDailyConsumption
+        - balance
+        - totalRecharges
+
+    Recharge:
+      type: object
+      properties:
+        id:
+          type: integer
+        meterId:
+          type: integer
+        meterNumber:
+          type: string
+        userId:
+          type: integer
+          nullable: true
+        amount:
+          type: number
+          description: Amount paid in currency
+        units:
+          type: number
+          description: Units credited in cubic meters
+        token:
+          type: string
+          description: Recharge token code
+        paymentMethod:
+          type: string
+          enum: [cash, airtel_money, orange_money, card]
+        paymentStatus:
+          type: string
+          enum: [pending, completed, failed]
+        phoneNumber:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - meterId
+        - meterNumber
+        - amount
+        - units
+        - token
+        - paymentMethod
+        - paymentStatus
+        - createdAt
+
+    CreateRechargeRequest:
+      type: object
+      properties:
+        meterNumber:
+          type: string
+        amount:
+          type: number
+          minimum: 1
+        paymentMethod:
+          type: string
+          enum: [cash, airtel_money, orange_money, card]
+        phoneNumber:
+          type: string
+          nullable: true
+        cardNumber:
+          type: string
+          nullable: true
+        cardExpiry:
+          type: string
+          nullable: true
+        cardCvv:
+          type: string
+          nullable: true
+      required:
+        - meterNumber
+        - amount
+        - paymentMethod
+
+    Alert:
+      type: object
+      properties:
+        id:
+          type: integer
+        meterId:
+          type: integer
+        meterNumber:
+          type: string
+        type:
+          type: string
+          enum: [low_balance, threshold, error]
+        threshold:
+          type: number
+          nullable: true
+        message:
+          type: string
+        isActive:
+          type: boolean
+        triggeredAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - meterId
+        - meterNumber
+        - type
+        - message
+        - isActive
+        - createdAt
+
+    CreateAlertRequest:
+      type: object
+      properties:
+        meterId:
+          type: integer
+        type:
+          type: string
+          enum: [low_balance, threshold, error]
+        threshold:
+          type: number
+          nullable: true
+        message:
+          type: string
+      required:
+        - meterId
+        - type
+        - message
+
+    AdminStats:
+      type: object
+      properties:
+        totalMeters:
+          type: integer
+        activeMeters:
+          type: integer
+        inactiveMeters:
+          type: integer
+        errorMeters:
+          type: integer
+        disconnectedMeters:
+          type: integer
+        totalUsers:
+          type: integer
+        totalRecharges:
+          type: integer
+        totalRevenueToday:
+          type: number
+        totalRevenueMonth:
+          type: number
+        totalConsumptionToday:
+          type: number
+        recentRecharges:
+          type: array
+          items:
+            $ref: "#/components/schemas/Recharge"
+        meterStatusBreakdown:
+          type: array
+          items:
+            type: object
+            properties:
+              status:
+                type: string
+              count:
+                type: integer
+            required:
+              - status
+              - count
+      required:
+        - totalMeters
+        - activeMeters
+        - inactiveMeters
+        - errorMeters
+        - disconnectedMeters
+        - totalUsers
+        - totalRecharges
+        - totalRevenueToday
+        - totalRevenueMonth
+        - totalConsumptionToday
+        - recentRecharges
+        - meterStatusBreakdown

@@ -1,0 +1,18 @@
+packages:
+  "recharts": "For beautiful consumption area charts"
+  "framer-motion": "For page transitions and micro-interactions"
+  "date-fns": "For date formatting in charts and lists"
+  "react-hook-form": "For form state management"
+  "@hookform/resolvers": "For zod validation in forms"
+  "clsx": "For conditional class merging"
+  "tailwind-merge": "For conditional class merging"
+
+images:
+  - path: "artifacts/meter-app/public/images/auth-bg.png"
+    description: "Abstract dark teal and blue glowing geometric waves on a deep dark space background, sleek professional utility dashboard aesthetic"
+    aspect_ratio: "16:9"
+
+notes:
+  - Auth token is stored in localStorage as 'token'
+  - The API uses generated hooks from @workspace/api-client-react
+  - Authorization headers are injected manually in the hook options
