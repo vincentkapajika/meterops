@@ -27,3 +27,10 @@ timeoutMs = 20000
 
 [nix]
 channel = "stable-25_05"
+
+[userenv]
+
+[userenv.shared]
+STRON_API_URL = "http://www.server-newa.stronpower.com/api"
+STRON_COMPANY = "MasterDev"
+STRON_USERNAME = "admin@masterdev.digital"
