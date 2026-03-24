@@ -1,21 +1,12 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { metersTable, rechargesTable, usersTable } from "@workspace/db/schema";
-import { eq, and, desc, sql } from "drizzle-orm";
+import { metersTable, rechargesTable } from "@workspace/db/schema";
+import { eq, desc, sql } from "drizzle-orm";
 import { requireAuth } from "../middleware/auth.js";
 import { CreateRechargeBody } from "@workspace/api-zod";
-import crypto from "crypto";
+import { vendMeter, vendMeterDirectly } from "../lib/stronpower.js";
 
 const router: IRouter = Router();
-
-const PRICE_PER_UNIT = 500; // currency per cubic meter
-
-function generateToken(): string {
-  const num = crypto.randomInt(10000000, 99999999);
-  const num2 = crypto.randomInt(10000000, 99999999);
-  const num3 = crypto.randomInt(100000, 999999);
-  return `${num}-${num2}-${num3}`;
-}
 
 function formatRecharge(r: any, meterNumber?: string) {
   return {
@@ -61,7 +52,7 @@ router.get("/recharges", requireAuth, async (req, res) => {
   res.json(results.map(({ recharge, meterNumber }) => formatRecharge(recharge, meterNumber ?? undefined)));
 });
 
-// POST /recharges
+// POST /recharges — calls real Stronpower API for token generation
 router.post("/recharges", async (req, res) => {
   const parsed = CreateRechargeBody.safeParse(req.body);
   if (!parsed.success) {
@@ -71,7 +62,7 @@ router.post("/recharges", async (req, res) => {
 
   const { meterNumber, amount, paymentMethod, phoneNumber } = parsed.data;
 
-  // Find meter
+  // Find meter in our DB
   const [meter] = await db.select().from(metersTable)
     .where(eq(metersTable.meterNumber, meterNumber)).limit(1);
 
@@ -79,10 +70,6 @@ router.post("/recharges", async (req, res) => {
     res.status(404).json({ error: "Not Found", message: "Meter not found" });
     return;
   }
-
-  // Calculate units from amount
-  const units = amount / PRICE_PER_UNIT;
-  const token = generateToken();
 
   // Determine current user if authenticated
   let userId: number | null = null;
@@ -93,27 +80,82 @@ router.post("/recharges", async (req, res) => {
     if (uid) userId = uid;
   }
 
-  // For mobile money / card, simulate payment processing (set status to completed)
-  const paymentStatus = "completed";
+  // Call the real Stronpower API to generate a vending token
+  // amount is in money (local currency), we vend by money
+  let stronToken: string = "";
+  let units: number = 0;
+  let paymentStatus = "completed";
 
+  try {
+    // Use VendingMeter (registered) first; fall back to VendingMeterDirectly
+    let stronResponse: any;
+    try {
+      stronResponse = await vendMeter({
+        meterId: meterNumber,
+        amount,
+        isByUnit: false,
+      });
+    } catch {
+      stronResponse = await vendMeterDirectly({
+        meterId: meterNumber,
+        amount,
+      });
+    }
+
+    // Extract token from response — Stronpower returns different field names
+    stronToken =
+      stronResponse?.Token ??
+      stronResponse?.token ??
+      stronResponse?.VendToken ??
+      stronResponse?.vendToken ??
+      stronResponse?.data?.Token ??
+      stronResponse?.data?.token ??
+      JSON.stringify(stronResponse);
+
+    // Extract units credited — Stronpower may return units, credit, or amount fields
+    units =
+      parseFloat(stronResponse?.Units ?? stronResponse?.units ?? stronResponse?.Credit ?? stronResponse?.credit ?? "0") ||
+      amount / 500; // fallback: local calculation
+
+    paymentStatus = "completed";
+  } catch (err: any) {
+    // Log the error but still record the failed attempt
+    paymentStatus = "failed";
+    stronToken = "API_ERROR";
+    units = 0;
+    req.log?.error({ err: err?.message }, "Stronpower API call failed");
+  }
+
+  // Record the recharge in our DB
   const [recharge] = await db.insert(rechargesTable).values({
     meterId: meter.id,
     userId,
     amount: amount.toString(),
     units: units.toString(),
-    token,
+    token: paymentStatus === "completed" ? stronToken : `FAILED-${Date.now()}`,
     paymentMethod,
     paymentStatus,
     phoneNumber: phoneNumber ?? null,
   }).returning();
 
-  // Update meter balance
-  await db.update(metersTable)
-    .set({
-      balance: sql`${metersTable.balance} + ${units}`,
-      status: "active",
-    })
-    .where(eq(metersTable.id, meter.id));
+  // Update meter balance in our DB if successful
+  if (paymentStatus === "completed" && units > 0) {
+    await db.update(metersTable)
+      .set({
+        balance: sql`${metersTable.balance} + ${units}`,
+        status: "active",
+      })
+      .where(eq(metersTable.id, meter.id));
+  }
+
+  if (paymentStatus === "failed") {
+    res.status(502).json({
+      error: "Payment Failed",
+      message: "Could not generate token from the AMI API. Please try again.",
+      ...formatRecharge(recharge, meterNumber),
+    });
+    return;
+  }
 
   res.status(201).json(formatRecharge(recharge, meterNumber));
 });

@@ -1,0 +1,197 @@
+import { logger } from "./logger.js";
+
+const BASE_URL = process.env.STRON_API_URL ?? "http://www.server-newa.stronpower.com/api";
+const COMPANY = process.env.STRON_COMPANY ?? "";
+const USERNAME = process.env.STRON_USERNAME ?? "";
+const PASSWORD = process.env.STRON_PASSWORD ?? "";
+
+function credentials() {
+  return { CompanyName: COMPANY, UserName: USERNAME, PassWord: PASSWORD };
+}
+
+async function post(endpoint: string, body: Record<string, unknown>): Promise<any> {
+  const url = `${BASE_URL}/${endpoint}`;
+  logger.info({ endpoint, body: { ...body, PassWord: "***" } }, "Stronpower API call");
+
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(30_000),
+  });
+
+  const text = await res.text();
+
+  let data: any;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    data = { raw: text };
+  }
+
+  logger.info({ endpoint, status: res.status, data }, "Stronpower API response");
+
+  if (!res.ok) {
+    throw new Error(`Stronpower API error ${res.status}: ${text}`);
+  }
+
+  return data;
+}
+
+/** Generate a vending token for a meter (by money amount or unit amount) */
+export async function vendMeter(params: {
+  meterId: string;
+  amount: number;
+  isByUnit?: boolean;
+}) {
+  return post("VendingMeter", {
+    ...credentials(),
+    MeterID: params.meterId,
+    is_vend_by_unit: params.isByUnit ? "true" : "false",
+    Amount: params.amount.toString(),
+  });
+}
+
+/** Generate a vending token directly (no pre-registration needed) */
+export async function vendMeterDirectly(params: {
+  meterId: string;
+  amount: number;
+}) {
+  return post("VendingMeterDirectly", {
+    ...credentials(),
+    MeterId: params.meterId,
+    Amount: params.amount.toString(),
+  });
+}
+
+/** Remote vending — sends token directly to the meter via concentrator */
+export async function vendMeterRemotely(params: {
+  meterId: string;
+  amount: number;
+  isByUnit?: boolean;
+}) {
+  return post("VendingMeterRemotely", {
+    ...credentials(),
+    MeterId: params.meterId,
+    is_vend_by_unit: params.isByUnit ? "true" : "false",
+    Amount: params.amount.toString(),
+  });
+}
+
+/** Send an existing token to the meter remotely */
+export async function sendTokenRemotely(params: {
+  meterId: string;
+  token: string;
+}) {
+  return post("VendingMeterSendToken", {
+    ...credentials(),
+    MeterID: params.meterId,
+    Token: params.token,
+  });
+}
+
+/** Clear credit on a meter (requires customer pre-registered in system) */
+export async function clearCredit(params: {
+  customerId: string;
+  meterId: string;
+}) {
+  return post("ClearCredit", {
+    ...credentials(),
+    CustomerId: params.customerId,
+    METER_ID: params.meterId,
+  });
+}
+
+/** Clear credit directly (no pre-registration needed) */
+export async function clearCreditDirectly(params: {
+  customerId: string;
+  meterId: string;
+}) {
+  return post("ClearCreditDirectly", {
+    ...credentials(),
+    CustomerID: params.customerId,
+    Meter_ID: params.meterId,
+  });
+}
+
+/** Clear tamper state on a meter */
+export async function clearTamper(params: {
+  customerId: string;
+  meterId: string;
+}) {
+  return post("ClearTamper", {
+    ...credentials(),
+    CustomerId: params.customerId,
+    METER_ID: params.meterId,
+  });
+}
+
+/** Clear tamper directly (no pre-registration needed) */
+export async function clearTamperDirectly(params: {
+  meterId: string;
+}) {
+  return post("ClearTamperDirectly", {
+    ...credentials(),
+    Meter_ID: params.meterId,
+  });
+}
+
+/** Query customer information */
+export async function queryCustomerInfo(customerId: string) {
+  return post("QueryCustomerInfo", {
+    ...credentials(),
+    CustomerId: customerId,
+  });
+}
+
+/** Query meter information by meter ID */
+export async function queryMeterInfo(meterId: string) {
+  return post("QueryMeterInfo", {
+    ...credentials(),
+    MeterId: meterId,
+  });
+}
+
+/** Query current meter credit balance */
+export async function queryMeterCredit(meterId: string) {
+  return post("QueryMeterCredit", {
+    ...credentials(),
+    MeterId: meterId,
+  });
+}
+
+/** Query daily water meter reading for a past date */
+export async function queryDailyWaterMeter(params: {
+  meterId: string;
+  date: string; // yy-mm-dd
+}) {
+  return post("QueryDailyWaterMeter", {
+    ...credentials(),
+    MeterId: params.meterId,
+    Date: params.date,
+  });
+}
+
+/** Query daily gas meter reading for a past date */
+export async function queryDailyGasMeter(params: {
+  meterId: string;
+  date: string;
+}) {
+  return post("QueryDailyGasMeter", {
+    ...credentials(),
+    MeterId: params.meterId,
+    Date: params.date,
+  });
+}
+
+/** Remote switch (open/close valve) */
+export async function remoteSwitch(params: {
+  meterId: string;
+  switchState: "on" | "off";
+}) {
+  return post("RemotelySwitch", {
+    ...credentials(),
+    MeterID: params.meterId,
+    Switch: params.switchState,
+  });
+}
