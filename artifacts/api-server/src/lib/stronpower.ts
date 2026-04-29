@@ -85,7 +85,7 @@ export async function sendTokenRemotely(params: {
 }) {
   return post("VendingMeterSendToken", {
     ...credentials(),
-    MeterID: params.meterId,
+    MeterId: params.meterId,
     Token: params.token,
   });
 }
@@ -191,7 +191,39 @@ export async function remoteSwitch(params: {
 }) {
   return post("RemotelySwitch", {
     ...credentials(),
-    MeterID: params.meterId,
+    MeterId: params.meterId,
     Switch: params.switchState,
+  });
+}
+
+/** Query concentrator information by concentrator ID */
+export async function queryConcentratorInfo(concentratorId: string) {
+  return post("QueryConcentratorInfo", {
+    ...credentials(),
+    ConcentratorId: concentratorId,
+  });
+}
+
+/** Query daily single-phase electricity meter reading for a past date */
+export async function queryDailySinglePhaseMeter(params: {
+  meterId: string;
+  date: string; // yyyy-mm-dd
+}) {
+  return post("QueryDailySinglePhaseMeter", {
+    ...credentials(),
+    MeterId: params.meterId,
+    Date: params.date,
+  });
+}
+
+/** Query daily three-phase electricity meter reading for a past date */
+export async function queryDailyThreePhaseMeter(params: {
+  meterId: string;
+  date: string;
+}) {
+  return post("QueryDailyThreePhaseMeter", {
+    ...credentials(),
+    MeterId: params.meterId,
+    Date: params.date,
   });
 }
