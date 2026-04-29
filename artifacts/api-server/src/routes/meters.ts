@@ -4,6 +4,7 @@ import { metersTable, usersTable, readingsTable, rechargesTable } from "@workspa
 import { eq, and, desc, gte, sql } from "drizzle-orm";
 import { requireAuth, requireAdmin } from "../middleware/auth.js";
 import { CreateMeterBody, UpdateMeterBody, AssignMeterBody } from "@workspace/api-zod";
+import { clearTamperDirectly, queryMeterInfo, queryMeterCredit, remoteSwitch } from "../lib/stronpower.js";
 
 const router: IRouter = Router();
 
@@ -187,21 +188,88 @@ router.post("/meters/:meterId/assign", requireAdmin, async (req, res) => {
   res.json(formatMeter(meter, { name: userName }));
 });
 
-// POST /meters/:meterId/clear-error (admin only)
+// POST /meters/:meterId/clear-error (admin only) — calls Stronpower clearTamper
 router.post("/meters/:meterId/clear-error", requireAdmin, async (req, res) => {
   const meterId = parseInt(req.params.meterId);
+
+  const [existing] = await db.select().from(metersTable)
+    .where(eq(metersTable.id, meterId)).limit(1);
+  if (!existing) {
+    res.status(404).json({ error: "Not Found", message: "Meter not found" });
+    return;
+  }
+
+  // Call real Stronpower API to clear tamper state on the physical meter
+  let stronResult: any = null;
+  let stronError: string | null = null;
+  try {
+    stronResult = await clearTamperDirectly({ meterId: existing.meterNumber });
+  } catch (err: any) {
+    stronError = err?.message ?? "Stronpower clear-tamper failed";
+    req.log?.warn({ err: stronError, meterNumber: existing.meterNumber }, "Stronpower clearTamperDirectly failed");
+  }
 
   const [meter] = await db.update(metersTable)
     .set({ errorCode: null, errorMessage: null, status: "active" })
     .where(eq(metersTable.id, meterId))
     .returning();
 
-  if (!meter) {
+  res.json({ ...formatMeter(meter), stronResult, stronError });
+});
+
+// POST /meters/:meterId/remote-switch (admin only)
+router.post("/meters/:meterId/remote-switch", requireAdmin, async (req, res) => {
+  const meterId = parseInt(req.params.meterId);
+  const { switchState } = req.body as { switchState: "on" | "off" };
+  if (switchState !== "on" && switchState !== "off") {
+    res.status(400).json({ error: "Invalid request", message: "switchState must be 'on' or 'off'" });
+    return;
+  }
+
+  const [existing] = await db.select().from(metersTable)
+    .where(eq(metersTable.id, meterId)).limit(1);
+  if (!existing) {
     res.status(404).json({ error: "Not Found", message: "Meter not found" });
     return;
   }
 
-  res.json(formatMeter(meter));
+  try {
+    const result = await remoteSwitch({ meterId: existing.meterNumber, switchState });
+    if (switchState === "off") {
+      await db.update(metersTable).set({ status: "disconnected" }).where(eq(metersTable.id, meterId));
+    } else {
+      await db.update(metersTable).set({ status: "active" }).where(eq(metersTable.id, meterId));
+    }
+    res.json({ success: true, switchState, result });
+  } catch (err: any) {
+    res.status(502).json({ error: "Stronpower API error", message: err?.message });
+  }
+});
+
+// GET /meters/:meterId/stronpower-info (admin only) — live AMI status
+router.get("/meters/:meterId/stronpower-info", requireAdmin, async (req, res) => {
+  const meterId = parseInt(req.params.meterId);
+
+  const [existing] = await db.select().from(metersTable)
+    .where(eq(metersTable.id, meterId)).limit(1);
+  if (!existing) {
+    res.status(404).json({ error: "Not Found", message: "Meter not found" });
+    return;
+  }
+
+  const result: any = { meterNumber: existing.meterNumber };
+  try {
+    result.info = await queryMeterInfo(existing.meterNumber);
+  } catch (err: any) {
+    result.infoError = err?.message;
+  }
+  try {
+    result.credit = await queryMeterCredit(existing.meterNumber);
+  } catch (err: any) {
+    result.creditError = err?.message;
+  }
+
+  res.json(result);
 });
 
 // GET /meters/:meterId/readings
