@@ -2,7 +2,7 @@ import { useGetMeters, useGetAlerts } from "@workspace/api-client-react";
 import { useAuth } from "@/lib/auth";
 import { Link, useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, Badge, Button, MotionCard } from "@/components/ui-components";
-import { formatCubicMeters } from "@/lib/utils";
+import { formatCubicMeters, cn } from "@/lib/utils";
 import { Zap, AlertTriangle, Droplet, ArrowRight, PlusCircle, Activity } from "lucide-react";
 import { motion } from "framer-motion";
 
