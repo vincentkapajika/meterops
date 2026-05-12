@@ -3,16 +3,15 @@ import { useAuth } from "@/lib/auth";
 import { Activity, LayoutDashboard, Zap, CreditCard, LogOut, Menu, X, Bell } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { useGetMe, useGetAlerts } from "@workspace/api-client-react";
+import { useGetAlerts } from "@workspace/api-client-react";
 import { Button } from "./ui-components";
 import { motion, AnimatePresence } from "framer-motion";
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
-  const { logout, authOptions } = useAuth();
+  const { logout, authOptions, user } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const { data: user } = useGetMe({ ...authOptions, query: { retry: false } });
   const { data: alerts } = useGetAlerts(authOptions);
 
   const activeAlertsCount = alerts?.filter(a => a.isActive)?.length || 0;
@@ -60,11 +59,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         <div className="p-6 border-t border-white/5">
           <div className="flex items-center gap-3 mb-6 px-2">
             <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center border border-white/20">
-              <span className="text-sm font-bold">{user?.name?.charAt(0) || 'U'}</span>
+              <span className="text-sm font-bold">{user?.name?.charAt(0)?.toUpperCase() || 'U'}</span>
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-white truncate">{user?.name || 'Loading...'}</p>
-              <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
+              <p className="text-sm font-medium text-white truncate">{user?.name || 'My Account'}</p>
+              <p className="text-xs text-muted-foreground truncate">{user?.email || ''}</p>
             </div>
           </div>
           <Button variant="outline" className="w-full justify-start text-muted-foreground hover:text-white border-white/10" onClick={logout}>

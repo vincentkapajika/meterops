@@ -20,7 +20,7 @@ type RegisterForm = z.infer<typeof registerSchema>;
 
 export default function Register() {
   const [, setLocation] = useLocation();
-  const { setToken } = useAuth();
+  const { setToken, setUser } = useAuth();
   const [errorMsg, setErrorMsg] = useState("");
 
   const { register, handleSubmit, formState: { errors } } = useForm<RegisterForm>({
@@ -31,6 +31,7 @@ export default function Register() {
     mutation: {
       onSuccess: (data) => {
         setToken(data.token);
+        setUser(data.user);
         setLocation("/dashboard");
       },
       onError: (err: any) => {

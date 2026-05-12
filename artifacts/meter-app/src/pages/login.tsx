@@ -18,7 +18,7 @@ type LoginForm = z.infer<typeof loginSchema>;
 
 export default function Login() {
   const [, setLocation] = useLocation();
-  const { setToken } = useAuth();
+  const { setToken, setUser } = useAuth();
   const [errorMsg, setErrorMsg] = useState("");
 
   const { register, handleSubmit, formState: { errors } } = useForm<LoginForm>({
@@ -29,6 +29,7 @@ export default function Login() {
     mutation: {
       onSuccess: (data) => {
         setToken(data.token);
+        setUser(data.user);
         setLocation("/dashboard");
       },
       onError: (err: any) => {
