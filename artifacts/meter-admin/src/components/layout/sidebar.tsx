@@ -7,7 +7,8 @@ import {
   Users, 
   BellRing,
   LogOut,
-  Hexagon
+  Hexagon,
+  UserCog
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -53,15 +54,18 @@ export function Sidebar() {
       </nav>
 
       <div className="p-4 border-t border-border/50">
-        <div className="flex items-center gap-3 px-3 py-3 mb-2 rounded-lg bg-muted/30 border border-border/50">
-          <div className="w-8 h-8 rounded-full bg-secondary flex items-center justify-center text-xs font-bold text-primary">
-            {user?.name?.charAt(0).toUpperCase() || "A"}
+        <Link href="/profile">
+          <div className="flex items-center gap-3 px-3 py-3 mb-2 rounded-lg bg-muted/30 border border-border/50 hover:border-primary/30 hover:bg-primary/5 transition-colors cursor-pointer group">
+            <div className="w-8 h-8 rounded-full bg-secondary flex items-center justify-center text-xs font-bold text-primary">
+              {user?.name?.charAt(0).toUpperCase() || "A"}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium text-foreground truncate">{user?.name}</p>
+              <p className="text-xs text-muted-foreground truncate">Admin</p>
+            </div>
+            <UserCog className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors shrink-0" />
           </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-foreground truncate">{user?.name}</p>
-            <p className="text-xs text-muted-foreground truncate">Admin</p>
-          </div>
-        </div>
+        </Link>
         <button 
           onClick={logout}
           className="flex items-center gap-3 px-3 py-2 w-full rounded-lg text-sm font-medium text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"

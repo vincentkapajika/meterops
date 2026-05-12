@@ -12,6 +12,7 @@ import MeterDetail from "@/pages/meter-detail";
 import RechargesPage from "@/pages/recharges";
 import UsersPage from "@/pages/users";
 import AlertsPage from "@/pages/alerts";
+import ProfilePage from "@/pages/profile";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient({
@@ -33,6 +34,7 @@ function Router() {
       <Route path="/recharges" component={RechargesPage} />
       <Route path="/users" component={UsersPage} />
       <Route path="/alerts" component={AlertsPage} />
+      <Route path="/profile" component={ProfilePage} />
       <Route component={NotFound} />
     </Switch>
   );

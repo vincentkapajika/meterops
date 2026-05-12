@@ -1,6 +1,6 @@
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/lib/auth";
-import { Activity, LayoutDashboard, Zap, CreditCard, LogOut, Menu, X, Bell } from "lucide-react";
+import { Activity, LayoutDashboard, Zap, CreditCard, LogOut, Menu, X, Bell, UserCog } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { useGetAlerts } from "@workspace/api-client-react";
@@ -57,15 +57,18 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         </nav>
 
         <div className="p-6 border-t border-white/5">
-          <div className="flex items-center gap-3 mb-6 px-2">
-            <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center border border-white/20">
-              <span className="text-sm font-bold">{user?.name?.charAt(0)?.toUpperCase() || 'U'}</span>
+          <Link href="/profile">
+            <div className="flex items-center gap-3 mb-4 px-3 py-3 rounded-xl hover:bg-white/5 border border-transparent hover:border-white/10 transition-all cursor-pointer group">
+              <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center border border-white/20 group-hover:border-primary/40 transition-colors">
+                <span className="text-sm font-bold">{user?.name?.charAt(0)?.toUpperCase() || 'U'}</span>
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-white truncate">{user?.name || 'My Account'}</p>
+                <p className="text-xs text-muted-foreground truncate">{user?.email || ''}</p>
+              </div>
+              <UserCog className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors shrink-0" />
             </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-white truncate">{user?.name || 'My Account'}</p>
-              <p className="text-xs text-muted-foreground truncate">{user?.email || ''}</p>
-            </div>
-          </div>
+          </Link>
           <Button variant="outline" className="w-full justify-start text-muted-foreground hover:text-white border-white/10" onClick={logout}>
             <LogOut className="w-4 h-4 mr-2" />
             Sign Out

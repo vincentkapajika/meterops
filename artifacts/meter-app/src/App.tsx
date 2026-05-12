@@ -12,6 +12,7 @@ import Dashboard from "@/pages/dashboard";
 import Meters from "@/pages/meters";
 import MeterDetail from "@/pages/meter-detail";
 import Recharge from "@/pages/recharge";
+import Profile from "@/pages/profile";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -57,6 +58,9 @@ function Router() {
       </Route>
       <Route path="/recharge">
         {() => <ProtectedRoute component={Recharge} />}
+      </Route>
+      <Route path="/profile">
+        {() => <ProtectedRoute component={Profile} />}
       </Route>
       
       <Route component={NotFound} />

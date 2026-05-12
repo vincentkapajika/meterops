@@ -10,6 +10,7 @@ interface AuthContextType {
   isLoading: boolean;
   login: (data: LoginRequest) => Promise<void>;
   logout: () => void;
+  setUser: (user: User | null) => void;
   apiConfig: { request: { headers: Record<string, string> } };
 }
 
@@ -71,7 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, isLoading, login, logout, apiConfig }}>
+    <AuthContext.Provider value={{ user, token, isLoading, login, logout, setUser, apiConfig }}>
       {children}
     </AuthContext.Provider>
   );
