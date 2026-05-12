@@ -3,34 +3,46 @@ import { useAuth } from "@/lib/auth";
 import { Link, useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, Badge, Button, MotionCard } from "@/components/ui-components";
 import { formatCubicMeters, cn } from "@/lib/utils";
-import { Zap, AlertTriangle, Droplet, ArrowRight, PlusCircle, Activity } from "lucide-react";
+import { Zap, AlertTriangle, Droplet, ArrowRight, PlusCircle, Activity, RefreshCw } from "lucide-react";
 import { motion } from "framer-motion";
 
 export default function Dashboard() {
   const { authOptions } = useAuth();
   const [, setLocation] = useLocation();
-  
-  const { data: meters, isLoading: loadingMeters } = useGetMeters(undefined, authOptions);
-  const { data: alerts } = useGetAlerts(authOptions);
+
+  const {
+    data: meters,
+    isLoading: loadingMeters,
+    isFetching: fetchingMeters,
+    refetch: refetchMeters,
+  } = useGetMeters(undefined, {
+    ...authOptions,
+    query: { refetchInterval: 30_000, refetchOnWindowFocus: true },
+  });
+
+  const { data: alerts, refetch: refetchAlerts } = useGetAlerts({
+    ...authOptions,
+    query: { refetchInterval: 30_000, refetchOnWindowFocus: true },
+  });
+
+  function handleRefresh() {
+    refetchMeters();
+    refetchAlerts();
+  }
 
   const activeAlerts = alerts?.filter(a => a.isActive) || [];
-  
-  // Calculate summary stats
   const totalBalance = meters?.reduce((acc, m) => acc + Number(m.balance), 0) || 0;
   const activeMeters = meters?.filter(m => m.status === 'active').length || 0;
   const metersInError = meters?.filter(m => m.status === 'error').length || 0;
 
   const containerVariants = {
     hidden: { opacity: 0 },
-    show: {
-      opacity: 1,
-      transition: { staggerChildren: 0.1 }
-    }
+    show: { opacity: 1, transition: { staggerChildren: 0.1 } },
   };
 
   const itemVariants = {
     hidden: { opacity: 0, y: 20 },
-    show: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 300, damping: 24 } }
+    show: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 300, damping: 24 } },
   };
 
   if (loadingMeters) {
@@ -48,9 +60,21 @@ export default function Dashboard() {
           <h1 className="text-3xl md:text-4xl font-display font-bold text-white tracking-tight">Overview</h1>
           <p className="text-muted-foreground mt-1">Monitor and manage your water consumption</p>
         </div>
-        <Button onClick={() => setLocation("/recharge")} className="gap-2 shadow-primary/20">
-          <Zap className="w-4 h-4 fill-current" /> Fast Recharge
-        </Button>
+        <div className="flex items-center gap-3">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleRefresh}
+            disabled={fetchingMeters}
+            className="gap-2 border-white/10 text-muted-foreground hover:text-white"
+          >
+            <RefreshCw className={cn("w-4 h-4", fetchingMeters && "animate-spin")} />
+            Refresh
+          </Button>
+          <Button onClick={() => setLocation("/recharge")} className="gap-2 shadow-primary/20">
+            <Zap className="w-4 h-4 fill-current" /> Fast Recharge
+          </Button>
+        </div>
       </div>
 
       {activeAlerts.length > 0 && (
@@ -80,7 +104,7 @@ export default function Dashboard() {
         </MotionCard>
 
         <MotionCard variants={itemVariants} className="bg-gradient-to-br from-[#0B1120] to-[#111827] border-white/5 relative overflow-hidden">
-           <div className="absolute top-0 right-0 p-6 opacity-10">
+          <div className="absolute top-0 right-0 p-6 opacity-10">
             <Activity className="w-24 h-24 text-emerald-500" />
           </div>
           <CardHeader>
@@ -93,7 +117,7 @@ export default function Dashboard() {
         </MotionCard>
 
         <MotionCard variants={itemVariants} className="bg-gradient-to-br from-[#0B1120] to-[#111827] border-white/5 relative overflow-hidden">
-           <div className="absolute top-0 right-0 p-6 opacity-5">
+          <div className="absolute top-0 right-0 p-6 opacity-5">
             <AlertTriangle className="w-24 h-24 text-destructive" />
           </div>
           <CardHeader>
@@ -114,18 +138,22 @@ export default function Dashboard() {
           </Link>
         </div>
 
-        {meters?.length === 0 ? (
+        {!meters || meters.length === 0 ? (
           <Card className="p-12 text-center border-dashed border-2 border-white/10 bg-transparent">
             <div className="w-16 h-16 bg-white/5 rounded-full flex items-center justify-center mx-auto mb-4">
               <PlusCircle className="w-8 h-8 text-muted-foreground" />
             </div>
             <h3 className="text-xl font-semibold text-white mb-2">No meters found</h3>
             <p className="text-muted-foreground mb-6 max-w-md mx-auto">You don't have any meters assigned to your account yet. Contact support if you believe this is an error.</p>
+            <Button variant="outline" onClick={handleRefresh} className="gap-2 border-white/10">
+              <RefreshCw className={cn("w-4 h-4", fetchingMeters && "animate-spin")} />
+              Check again
+            </Button>
           </Card>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
-            {meters?.slice(0, 3).map((meter, i) => (
-              <motion.div 
+            {meters.slice(0, 3).map((meter, i) => (
+              <motion.div
                 key={meter.id}
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -135,8 +163,8 @@ export default function Dashboard() {
                   <CardHeader className="flex flex-row items-center justify-between pb-2">
                     <CardTitle className="text-lg text-white group-hover:text-primary transition-colors">{meter.location}</CardTitle>
                     <Badge variant={
-                      meter.status === 'active' ? 'success' : 
-                      meter.status === 'error' ? 'destructive' : 
+                      meter.status === 'active' ? 'success' :
+                      meter.status === 'error' ? 'destructive' :
                       meter.status === 'disconnected' ? 'warning' : 'outline'
                     }>
                       {meter.status.toUpperCase()}
@@ -144,20 +172,18 @@ export default function Dashboard() {
                   </CardHeader>
                   <CardContent>
                     <div className="text-sm text-muted-foreground mb-4 font-mono">{meter.meterNumber}</div>
-                    
                     <div className="space-y-4">
                       <div>
                         <div className="text-xs text-muted-foreground uppercase tracking-wider font-semibold mb-1">Current Balance</div>
                         <div className="text-2xl font-bold text-white">{formatCubicMeters(meter.balance)}</div>
                       </div>
-                      
                       <div className="h-1.5 w-full bg-white/5 rounded-full overflow-hidden">
-                        <div 
+                        <div
                           className={cn(
-                            "h-full rounded-full transition-all duration-1000", 
+                            "h-full rounded-full transition-all duration-1000",
                             Number(meter.balance) < 5 ? "bg-destructive" : Number(meter.balance) < 20 ? "bg-amber-400" : "bg-emerald-400"
-                          )} 
-                          style={{ width: `${Math.min(100, (Number(meter.balance) / 100) * 100)}%` }} 
+                          )}
+                          style={{ width: `${Math.min(100, (Number(meter.balance) / 100) * 100)}%` }}
                         />
                       </div>
                     </div>

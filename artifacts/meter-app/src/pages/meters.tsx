@@ -12,7 +12,10 @@ export default function Meters() {
   const [, setLocation] = useLocation();
   const [search, setSearch] = useState("");
   
-  const { data: meters, isLoading } = useGetMeters(undefined, authOptions);
+  const { data: meters, isLoading } = useGetMeters(undefined, {
+    ...authOptions,
+    query: { refetchInterval: 30_000, refetchOnWindowFocus: true },
+  });
 
   const filteredMeters = meters?.filter(m => 
     m.meterNumber.toLowerCase().includes(search.toLowerCase()) || 

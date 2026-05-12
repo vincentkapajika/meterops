@@ -13,7 +13,15 @@ import Meters from "@/pages/meters";
 import MeterDetail from "@/pages/meter-detail";
 import Recharge from "@/pages/recharge";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 0,
+      refetchOnWindowFocus: true,
+      retry: 1,
+    },
+  },
+});
 
 function ProtectedRoute({ component: Component, ...rest }: any) {
   const { isAuthenticated } = useAuth();
