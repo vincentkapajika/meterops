@@ -1,13 +1,15 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
-import { useLookupMeterByNumber, useCreateRecharge } from "@workspace/api-client-react";
+import { useLookupMeterByNumber, useCreateRecharge, getGetRechargesQueryKey, getGetMetersQueryKey } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, Button, Input, Label, Badge } from "@/components/ui-components";
 import { Search, CreditCard, Smartphone, Banknote, CheckCircle2, ArrowRight, Loader2, Copy } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { formatCurrency, formatCubicMeters } from "@/lib/utils";
+import { useQueryClient } from "@tanstack/react-query";
 
 export default function Recharge() {
   const { authOptions } = useAuth();
+  const queryClient = useQueryClient();
   
   // Extract initial meter from URL if present
   const params = new URLSearchParams(window.location.search);
@@ -40,6 +42,9 @@ export default function Recharge() {
     mutation: {
       onSuccess: () => {
         setStep(3);
+        // Invalidate recharges and meters so both dashboards refresh
+        queryClient.invalidateQueries({ queryKey: getGetRechargesQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getGetMetersQueryKey() });
       }
     }
   });

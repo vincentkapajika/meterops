@@ -13,6 +13,7 @@ import RechargesPage from "@/pages/recharges";
 import UsersPage from "@/pages/users";
 import AlertsPage from "@/pages/alerts";
 import ProfilePage from "@/pages/profile";
+import AcceptInvitePage from "@/pages/accept-invite";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient({
@@ -35,6 +36,7 @@ function Router() {
       <Route path="/users" component={UsersPage} />
       <Route path="/alerts" component={AlertsPage} />
       <Route path="/profile" component={ProfilePage} />
+      <Route path="/accept-invite" component={AcceptInvitePage} />
       <Route component={NotFound} />
     </Switch>
   );

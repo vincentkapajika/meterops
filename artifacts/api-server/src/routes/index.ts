@@ -6,6 +6,7 @@ import rechargesRouter from "./recharges.js";
 import alertsRouter from "./alerts.js";
 import usersRouter from "./users.js";
 import adminRouter from "./admin.js";
+import invitationsRouter from "./invitations.js";
 
 const router: IRouter = Router();
 
@@ -16,5 +17,6 @@ router.use(rechargesRouter);
 router.use(alertsRouter);
 router.use(usersRouter);
 router.use(adminRouter);
+router.use(invitationsRouter);
 
 export default router;

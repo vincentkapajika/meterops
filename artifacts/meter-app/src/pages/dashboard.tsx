@@ -1,10 +1,11 @@
-import { useGetMeters, useGetAlerts } from "@workspace/api-client-react";
+import { useGetMeters, useGetAlerts, useGetRecharges } from "@workspace/api-client-react";
 import { useAuth } from "@/lib/auth";
 import { Link, useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, Badge, Button, MotionCard } from "@/components/ui-components";
-import { formatCubicMeters, cn } from "@/lib/utils";
-import { Zap, AlertTriangle, Droplet, ArrowRight, PlusCircle, Activity, RefreshCw } from "lucide-react";
+import { formatCubicMeters, cn, formatCurrency } from "@/lib/utils";
+import { Zap, AlertTriangle, Droplet, ArrowRight, PlusCircle, Activity, RefreshCw, Receipt, CheckCircle2, XCircle, Clock } from "lucide-react";
 import { motion } from "framer-motion";
+import { format } from "date-fns";
 
 export default function Dashboard() {
   const { authOptions } = useAuth();
@@ -25,9 +26,15 @@ export default function Dashboard() {
     query: { refetchInterval: 30_000, refetchOnWindowFocus: true },
   });
 
+  const { data: recentRecharges, refetch: refetchRecharges } = useGetRecharges({ limit: 5 }, {
+    ...authOptions,
+    query: { refetchInterval: 20_000, refetchOnWindowFocus: true },
+  });
+
   function handleRefresh() {
     refetchMeters();
     refetchAlerts();
+    refetchRecharges();
   }
 
   const activeAlerts = alerts?.filter(a => a.isActive) || [];
@@ -192,6 +199,57 @@ export default function Dashboard() {
               </motion.div>
             ))}
           </div>
+        )}
+      </div>
+
+      {/* Recent Transactions */}
+      <div>
+        <div className="flex items-center justify-between mb-6">
+          <h2 className="text-2xl font-display font-bold text-white flex items-center gap-3">
+            <Receipt className="w-6 h-6 text-primary" /> Recent Transactions
+          </h2>
+          <Link href="/recharge" className="text-sm text-primary hover:text-primary-foreground font-medium flex items-center gap-1">
+            New Recharge <ArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
+
+        {!recentRecharges || recentRecharges.length === 0 ? (
+          <Card className="p-8 text-center border-dashed border-2 border-white/10 bg-transparent">
+            <Receipt className="w-10 h-10 text-muted-foreground/30 mx-auto mb-3" />
+            <p className="text-muted-foreground text-sm">No transactions yet. Recharge a meter to get started.</p>
+          </Card>
+        ) : (
+          <Card className="overflow-hidden border-white/5 bg-[#0B1120]/60 backdrop-blur-md">
+            <div className="divide-y divide-white/5">
+              {recentRecharges.map((r) => (
+                <div key={r.id} className="flex items-center justify-between px-5 py-4 hover:bg-white/5 transition-colors">
+                  <div className="flex items-center gap-4">
+                    <div className={cn(
+                      "w-9 h-9 rounded-full flex items-center justify-center shrink-0",
+                      r.paymentStatus === 'completed' ? "bg-emerald-500/15 text-emerald-400" :
+                      r.paymentStatus === 'failed' ? "bg-destructive/15 text-destructive" : "bg-amber-500/15 text-amber-400"
+                    )}>
+                      {r.paymentStatus === 'completed' ? <CheckCircle2 className="w-4 h-4" /> :
+                       r.paymentStatus === 'failed' ? <XCircle className="w-4 h-4" /> :
+                       <Clock className="w-4 h-4" />}
+                    </div>
+                    <div>
+                      <div className="text-sm font-medium text-white font-mono">{r.meterNumber}</div>
+                      <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-2">
+                        <span className="capitalize">{r.paymentMethod.replace('_', ' ')}</span>
+                        <span>·</span>
+                        <span>{format(new Date(r.createdAt), "MMM d, HH:mm")}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-sm font-bold text-white">{formatCurrency(r.amount)}</div>
+                    <div className="text-xs text-emerald-400 mt-0.5">{r.paymentStatus === 'completed' ? `+${Number(r.units).toFixed(3)} m³` : r.paymentStatus}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
         )}
       </div>
     </div>

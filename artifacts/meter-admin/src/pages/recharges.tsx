@@ -8,7 +8,10 @@ import { format } from "date-fns";
 
 export default function RechargesPage() {
   const { apiConfig } = useAuth();
-  const { data: recharges, isLoading } = useGetRecharges({ limit: 100 }, apiConfig);
+  const { data: recharges, isLoading } = useGetRecharges({ limit: 100 }, {
+    ...apiConfig,
+    query: { refetchInterval: 20_000, refetchOnWindowFocus: true },
+  });
 
   return (
     <AdminLayout>
