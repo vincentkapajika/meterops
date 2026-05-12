@@ -81,10 +81,11 @@ router.post("/recharges", async (req, res) => {
   }
 
   // Call the real Stronpower API to generate a vending token
-  // amount is in money (local currency), we vend by money
+  // amount is in local currency (XAF), we vend by money
   let stronToken: string = "";
   let units: number = 0;
   let paymentStatus = "completed";
+  let failureReason = "";
 
   try {
     // Use VendingMeter (registered) first; fall back to VendingMeterDirectly
@@ -102,29 +103,61 @@ router.post("/recharges", async (req, res) => {
       });
     }
 
-    // Extract token from response — Stronpower returns different field names
-    stronToken =
-      stronResponse?.Token ??
-      stronResponse?.token ??
-      stronResponse?.VendToken ??
-      stronResponse?.vendToken ??
-      stronResponse?.data?.Token ??
-      stronResponse?.data?.token ??
-      JSON.stringify(stronResponse);
+    // Stronpower sometimes returns an array — unwrap it
+    const resp = Array.isArray(stronResponse) ? stronResponse[0] : stronResponse;
 
-    // Extract units credited — Stronpower may return units, credit, or amount fields
+    // Detect error responses: empty/missing Company_name or "Error" in Company_name field
+    const companyName: string = resp?.Company_name ?? resp?.company_name ?? "";
+    const isErrorResponse =
+      companyName.toLowerCase().includes("error") ||
+      companyName === "" ||
+      (!resp?.Token && !resp?.token && !resp?.VendToken && !resp?.vendToken);
+
+    if (isErrorResponse) {
+      failureReason = companyName || "Invalid AMI credentials or meter not registered";
+      throw new Error(failureReason);
+    }
+
+    // Extract token — Stronpower uses various field names
+    const rawToken: string =
+      resp?.Token ??
+      resp?.token ??
+      resp?.VendToken ??
+      resp?.vendToken ??
+      resp?.data?.Token ??
+      resp?.data?.token ??
+      "";
+
+    if (!rawToken || rawToken.trim() === "") {
+      throw new Error("AMI API returned empty token");
+    }
+
+    // Tokens are numeric strings — keep only digits and dashes, max 50 chars
+    stronToken = rawToken.replace(/[^0-9\-]/g, "").slice(0, 50);
+
+    if (!stronToken) {
+      stronToken = rawToken.trim().slice(0, 50);
+    }
+
+    // Extract units credited
     units =
-      parseFloat(stronResponse?.Units ?? stronResponse?.units ?? stronResponse?.Credit ?? stronResponse?.credit ?? "0") ||
-      amount / 500; // fallback: local calculation
+      parseFloat(
+        resp?.Units ?? resp?.units ?? resp?.Credit ?? resp?.credit ??
+        resp?.Total_unit ?? resp?.total_unit ?? "0"
+      ) || amount / 500; // fallback: 1 m³ per 500 XAF
 
     paymentStatus = "completed";
   } catch (err: any) {
-    // Log the error but still record the failed attempt
     paymentStatus = "failed";
-    stronToken = "API_ERROR";
+    stronToken = "";
     units = 0;
-    req.log?.error({ err: err?.message }, "Stronpower API call failed");
+    req.log?.error({ err: err?.message, failureReason }, "Stronpower vending failed");
   }
+
+  // Build a unique token value for failed records to avoid unique constraint conflicts
+  const tokenValue = paymentStatus === "completed"
+    ? stronToken
+    : `ERR-${meter.id}-${Date.now()}`.slice(0, 50);
 
   // Record the recharge in our DB
   const [recharge] = await db.insert(rechargesTable).values({
@@ -132,7 +165,7 @@ router.post("/recharges", async (req, res) => {
     userId,
     amount: amount.toString(),
     units: units.toString(),
-    token: paymentStatus === "completed" ? stronToken : `FAILED-${Date.now()}`,
+    token: tokenValue,
     paymentMethod,
     paymentStatus,
     phoneNumber: phoneNumber ?? null,
