@@ -8,7 +8,8 @@ import {
   BellRing,
   LogOut,
   Hexagon,
-  UserCog
+  UserCog,
+  Settings2
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -18,6 +19,7 @@ const navItems = [
   { href: "/recharges", label: "Recharges", icon: Zap },
   { href: "/users", label: "Customers", icon: Users },
   { href: "/alerts", label: "Alerts", icon: BellRing },
+  { href: "/settings", label: "Settings", icon: Settings2 },
 ];
 
 export function Sidebar() {

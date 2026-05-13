@@ -5,6 +5,7 @@ import { eq, desc, sql } from "drizzle-orm";
 import { requireAuth } from "../middleware/auth.js";
 import { CreateRechargeBody } from "@workspace/api-zod";
 import { vendMeter, vendMeterDirectly } from "../lib/stronpower.js";
+import { getAppSetting } from "./settings.js";
 
 const router: IRouter = Router();
 
@@ -80,6 +81,20 @@ router.post("/recharges", async (req, res) => {
     if (uid) userId = uid;
   }
 
+  // Load Stronpower credentials from DB settings (fallback to env vars)
+  const [stronApiUrl, stronCompany, stronUsername, stronPassword] = await Promise.all([
+    getAppSetting("stron_api_url", process.env.STRON_API_URL),
+    getAppSetting("stron_company", process.env.STRON_COMPANY),
+    getAppSetting("stron_username", process.env.STRON_USERNAME),
+    getAppSetting("stron_password", process.env.STRON_PASSWORD),
+  ]);
+  const stronCreds = {
+    baseUrl: stronApiUrl || undefined,
+    company: stronCompany || undefined,
+    username: stronUsername || undefined,
+    password: stronPassword || undefined,
+  };
+
   // Call the real Stronpower API to generate a vending token
   // amount is in local currency (XAF), we vend by money
   let stronToken: string = "";
@@ -95,11 +110,13 @@ router.post("/recharges", async (req, res) => {
         meterId: meterNumber,
         amount,
         isByUnit: false,
+        creds: stronCreds,
       });
     } catch {
       stronResponse = await vendMeterDirectly({
         meterId: meterNumber,
         amount,
+        creds: stronCreds,
       });
     }
 

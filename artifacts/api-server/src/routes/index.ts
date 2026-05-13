@@ -7,6 +7,7 @@ import alertsRouter from "./alerts.js";
 import usersRouter from "./users.js";
 import adminRouter from "./admin.js";
 import invitationsRouter from "./invitations.js";
+import settingsRouter from "./settings.js";
 
 const router: IRouter = Router();
 
@@ -18,5 +19,6 @@ router.use(alertsRouter);
 router.use(usersRouter);
 router.use(adminRouter);
 router.use(invitationsRouter);
+router.use(settingsRouter);
 
 export default router;

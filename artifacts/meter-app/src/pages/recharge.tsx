@@ -1,11 +1,75 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/lib/auth";
 import { useLookupMeterByNumber, useCreateRecharge, getGetRechargesQueryKey, getGetMetersQueryKey } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, Button, Input, Label, Badge } from "@/components/ui-components";
-import { Search, CreditCard, Smartphone, Banknote, CheckCircle2, ArrowRight, Loader2, Copy, Printer, AlertCircle } from "lucide-react";
+import { Search, CreditCard, Smartphone, Banknote, CheckCircle2, ArrowRight, Loader2, Copy, Printer, AlertCircle, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { formatCurrency, formatCubicMeters } from "@/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
+
+const TOAST_DURATION = 20; // seconds
+
+function FailureToast({ message, onClose }: { message: string; onClose: () => void }) {
+  const [remaining, setRemaining] = useState(TOAST_DURATION);
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    intervalRef.current = setInterval(() => {
+      setRemaining(r => {
+        if (r <= 1) {
+          clearInterval(intervalRef.current!);
+          onClose();
+          return 0;
+        }
+        return r - 1;
+      });
+    }, 1000);
+    return () => { if (intervalRef.current) clearInterval(intervalRef.current); };
+  }, [onClose]);
+
+  const progress = (remaining / TOAST_DURATION) * 100;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: -60, scale: 0.95 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, y: -40, scale: 0.95 }}
+      transition={{ type: "spring", stiffness: 300, damping: 30 }}
+      className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-full max-w-md mx-auto px-4"
+    >
+      <div className="bg-[#1a0a0a] border border-destructive/50 rounded-2xl shadow-2xl shadow-destructive/20 overflow-hidden">
+        {/* Progress bar */}
+        <div className="h-1 bg-destructive/20 w-full">
+          <motion.div
+            className="h-full bg-destructive"
+            initial={{ width: "100%" }}
+            animate={{ width: `${progress}%` }}
+            transition={{ duration: 1, ease: "linear" }}
+          />
+        </div>
+
+        <div className="p-4 flex items-start gap-3">
+          <div className="w-9 h-9 rounded-full bg-destructive/20 flex items-center justify-center flex-shrink-0 mt-0.5">
+            <AlertCircle className="w-5 h-5 text-destructive" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="font-semibold text-white text-sm mb-0.5">Token Generation Failed</div>
+            <div className="text-destructive/90 text-xs leading-relaxed">{message}</div>
+            <div className="text-muted-foreground text-xs mt-2">
+              Closing in {remaining}s — no charge was applied
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="text-muted-foreground hover:text-white transition-colors flex-shrink-0 p-1 rounded-lg hover:bg-white/10"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
 
 function generateReceiptHTML(params: {
   rechargeId: number;
@@ -196,6 +260,7 @@ export default function Recharge() {
   const [cvv, setCvv] = useState("");
 
   const [copied, setCopied] = useState(false);
+  const [failureToast, setFailureToast] = useState<{ message: string } | null>(null);
 
   const { data: meter, isLoading: isLookingUp, isError } = useLookupMeterByNumber(meterNumber, {
     ...authOptions,
@@ -205,10 +270,18 @@ export default function Recharge() {
   const createRechargeMutation = useCreateRecharge({
     ...authOptions,
     mutation: {
-      onSuccess: () => {
+      onSuccess: (data) => {
+        // The API may return 201 but with paymentStatus === "failed" if the AMI errored
+        if ((data as any)?.paymentStatus === "failed") {
+          setFailureToast({ message: "The AMI system could not generate a token. No charge was applied. Please check your meter credentials in Settings and try again." });
+          return;
+        }
         setStep(3);
         queryClient.invalidateQueries({ queryKey: getGetRechargesQueryKey() });
         queryClient.invalidateQueries({ queryKey: getGetMetersQueryKey() });
+      },
+      onError: () => {
+        setFailureToast({ message: "Token generation failed. The AMI vending API did not respond correctly. No charge was applied. Please try again." });
       },
     },
   });
@@ -274,6 +347,17 @@ export default function Recharge() {
   const isApiError = createRechargeMutation.isError || (rechargeData && rechargeData.paymentStatus === "failed");
 
   return (
+    <>
+      {/* Failure notification toast */}
+      <AnimatePresence>
+        {failureToast && (
+          <FailureToast
+            message={failureToast.message}
+            onClose={() => setFailureToast(null)}
+          />
+        )}
+      </AnimatePresence>
+
     <div className="max-w-3xl mx-auto space-y-8 pb-12">
       <div className="text-center space-y-2 mb-10">
         <h1 className="text-4xl font-display font-bold text-white tracking-tight">Recharge Meter</h1>
@@ -641,5 +725,6 @@ export default function Recharge() {
 
       </AnimatePresence>
     </div>
+    </>
   );
 }

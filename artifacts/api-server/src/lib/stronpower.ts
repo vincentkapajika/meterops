@@ -5,12 +5,23 @@ const COMPANY = process.env.STRON_COMPANY ?? "";
 const USERNAME = process.env.STRON_USERNAME ?? "";
 const PASSWORD = process.env.STRON_PASSWORD ?? "";
 
-function credentials() {
-  return { CompanyName: COMPANY, UserName: USERNAME, PassWord: PASSWORD };
+export interface StronCredentials {
+  baseUrl?: string;
+  company?: string;
+  username?: string;
+  password?: string;
 }
 
-async function post(endpoint: string, body: Record<string, unknown>): Promise<any> {
-  const url = `${BASE_URL}/${endpoint}`;
+function credentials(overrides?: StronCredentials) {
+  return {
+    CompanyName: overrides?.company || COMPANY,
+    UserName: overrides?.username || USERNAME,
+    PassWord: overrides?.password || PASSWORD,
+  };
+}
+
+async function post(endpoint: string, body: Record<string, unknown>, baseUrl?: string): Promise<any> {
+  const url = `${baseUrl || BASE_URL}/${endpoint}`;
   logger.info({ endpoint, body: { ...body, PassWord: "***" } }, "Stronpower API call");
 
   const res = await fetch(url, {
@@ -43,25 +54,27 @@ export async function vendMeter(params: {
   meterId: string;
   amount: number;
   isByUnit?: boolean;
+  creds?: StronCredentials;
 }) {
   return post("VendingMeter", {
-    ...credentials(),
+    ...credentials(params.creds),
     MeterID: params.meterId,
     is_vend_by_unit: params.isByUnit ? "true" : "false",
     Amount: params.amount.toString(),
-  });
+  }, params.creds?.baseUrl);
 }
 
 /** Generate a vending token directly (no pre-registration needed) */
 export async function vendMeterDirectly(params: {
+  creds?: StronCredentials;
   meterId: string;
   amount: number;
 }) {
   return post("VendingMeterDirectly", {
-    ...credentials(),
+    ...credentials(params.creds),
     MeterId: params.meterId,
     Amount: params.amount.toString(),
-  });
+  }, params.creds?.baseUrl);
 }
 
 /** Remote vending — sends token directly to the meter via concentrator */
