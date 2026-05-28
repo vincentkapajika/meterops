@@ -4,7 +4,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import {
   Settings2, Zap, Smartphone, CreditCard, Monitor, Globe, Link2,
-  Eye, EyeOff, Save, RefreshCw, CheckCircle2, AlertCircle, ChevronRight
+  Eye, EyeOff, Save, RefreshCw, CheckCircle2, AlertCircle, ChevronRight, Search, Check, ChevronDown
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +12,8 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { COUNTRIES, CURRENCIES as CURRENCY_LIST, LANGUAGES as LANGUAGE_LIST } from "@/lib/locale-data";
+import { AnimatePresence, motion } from "framer-motion";
 
 type Section = "ami" | "payments" | "pos" | "app";
 
@@ -22,12 +24,82 @@ const SECTIONS: { id: Section; label: string; icon: any; description: string }[]
   { id: "app", label: "Application", icon: Globe, description: "Currency, language & display" },
 ];
 
-const CURRENCIES = ["XAF", "USD", "EUR", "GBP", "NGN", "KES", "GHS", "ZAR"];
-const LANGUAGES = [
-  { code: "fr", label: "Français" },
-  { code: "en", label: "English" },
-  { code: "ar", label: "العربية" },
-];
+// Searchable dropdown for country / currency
+function SearchableSelect({
+  value, onChange, options, placeholder = "Search…"
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  options: { value: string; label: string; left?: string; sub?: string }[];
+  placeholder?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const filtered = options.filter(o =>
+    o.label.toLowerCase().includes(q.toLowerCase()) ||
+    o.value.toLowerCase().includes(q.toLowerCase())
+  );
+  const selected = options.find(o => o.value === value);
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => { setOpen(s => !s); setQ(""); }}
+        className="mt-1 w-full h-10 px-3 flex items-center gap-2 rounded-md border border-input bg-background text-sm text-left hover:border-primary/50 transition-colors"
+      >
+        {selected?.left && <span className="text-base">{selected.left}</span>}
+        <span className="flex-1 truncate">{selected?.label ?? value}</span>
+        <ChevronDown className={cn("w-4 h-4 text-muted-foreground shrink-0 transition-transform", open && "rotate-180")} />
+      </button>
+      <AnimatePresence>
+        {open && (
+          <>
+            <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+            <motion.div
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.12 }}
+              className="absolute z-50 mt-1 w-full bg-popover border border-border rounded-md shadow-xl overflow-hidden"
+            >
+              <div className="p-2 border-b border-border">
+                <div className="relative">
+                  <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+                  <input
+                    autoFocus
+                    value={q}
+                    onChange={e => setQ(e.target.value)}
+                    placeholder={placeholder}
+                    className="w-full pl-7 pr-2 py-1.5 text-sm bg-muted rounded border-0 outline-none"
+                  />
+                </div>
+              </div>
+              <div className="max-h-52 overflow-y-auto py-1">
+                {filtered.length === 0 && <div className="px-3 py-2 text-xs text-muted-foreground">No results</div>}
+                {filtered.map(o => (
+                  <button
+                    key={o.value}
+                    type="button"
+                    onClick={() => { onChange(o.value); setOpen(false); }}
+                    className={cn(
+                      "w-full flex items-center gap-2 px-3 py-2 text-sm text-left hover:bg-accent transition-colors",
+                      o.value === value && "bg-primary/10 text-primary"
+                    )}
+                  >
+                    {o.left && <span className="text-base w-6 text-center shrink-0">{o.left}</span>}
+                    <span className="flex-1 truncate">{o.label}</span>
+                    {o.sub && <span className="text-xs text-muted-foreground shrink-0">{o.sub}</span>}
+                    {o.value === value && <Check className="w-3.5 h-3.5 shrink-0" />}
+                  </button>
+                ))}
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
 
 function PasswordField({ label, id, value, onChange, placeholder }: {
   label: string; id: string; value: string; onChange: (v: string) => void; placeholder?: string;
@@ -90,6 +162,7 @@ export default function SettingsPage() {
     pos_api_key: "",
     pos_printer_format: "80mm",
     // App Settings
+    app_country: "CM",
     app_currency: "XAF",
     app_language: "fr",
     app_dark_mode: "true",
@@ -104,10 +177,9 @@ export default function SettingsPage() {
 
   // Load settings from API
   useEffect(() => {
-    const baseUrl = (apiConfig as any)?.baseURL ?? "";
-    const token = (apiConfig as any)?.headers?.Authorization?.replace("Bearer ", "") ?? "";
-    fetch(`${baseUrl}/api/settings`, {
-      headers: { Authorization: `Bearer ${token}` },
+    const token = apiConfig.request.headers.Authorization ?? "";
+    fetch(`/api/settings`, {
+      headers: { Authorization: token },
     })
       .then(r => r.json())
       .then(data => {
@@ -121,12 +193,11 @@ export default function SettingsPage() {
 
   const handleSave = async () => {
     setIsSaving(true);
-    const baseUrl = (apiConfig as any)?.baseURL ?? "";
-    const token = (apiConfig as any)?.headers?.Authorization?.replace("Bearer ", "") ?? "";
+    const token = apiConfig.request.headers.Authorization ?? "";
     try {
-      const res = await fetch(`${baseUrl}/api/settings`, {
+      const res = await fetch(`/api/settings`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        headers: { "Content-Type": "application/json", Authorization: token },
         body: JSON.stringify(settings),
       });
       if (!res.ok) throw new Error("Failed");
@@ -141,13 +212,12 @@ export default function SettingsPage() {
   const handleTestAmi = async () => {
     setTestingAmi(true);
     setAmiStatus("idle");
-    const baseUrl = (apiConfig as any)?.baseURL ?? "";
-    const token = (apiConfig as any)?.headers?.Authorization?.replace("Bearer ", "") ?? "";
+    const token = apiConfig.request.headers.Authorization ?? "";
     // Save first, then test via a lookup
     try {
-      await fetch(`${baseUrl}/api/settings`, {
+      await fetch(`/api/settings`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        headers: { "Content-Type": "application/json", Authorization: token },
         body: JSON.stringify({
           stron_api_url: settings.stron_api_url,
           stron_company: settings.stron_company,
@@ -156,8 +226,8 @@ export default function SettingsPage() {
         }),
       });
       // Try to hit any vending API meter lookup as a connectivity check
-      const testRes = await fetch(`${baseUrl}/api/meters/lookup/TEST-CONN`, {
-        headers: { Authorization: `Bearer ${token}` },
+      const testRes = await fetch(`/api/meters/lookup/TEST-CONN`, {
+        headers: { Authorization: token },
       });
       // A 404 means we reached the server (connectivity is OK), 502 means AMI is unreachable
       setAmiStatus(testRes.status === 502 ? "error" : "ok");
@@ -477,30 +547,47 @@ export default function SettingsPage() {
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-4">
+                    <div>
+                      <Label>Country / Region</Label>
+                      <SearchableSelect
+                        value={settings.app_country}
+                        onChange={set("app_country")}
+                        options={COUNTRIES.filter(c => c.code !== "NG2").map(c => ({
+                          value: c.code,
+                          label: c.name,
+                          left: c.flag,
+                          sub: c.dialCode,
+                        }))}
+                        placeholder="Search country…"
+                      />
+                    </div>
                     <div className="grid grid-cols-2 gap-4">
                       <div>
                         <Label>Currency</Label>
-                        <select
-                          className="mt-1 w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+                        <SearchableSelect
                           value={settings.app_currency}
-                          onChange={e => set("app_currency")(e.target.value)}
-                        >
-                          {CURRENCIES.map(c => (
-                            <option key={c} value={c}>{c}</option>
-                          ))}
-                        </select>
+                          onChange={set("app_currency")}
+                          options={CURRENCY_LIST.map(c => ({
+                            value: c.code,
+                            label: `${c.code} — ${c.name}`,
+                            left: c.symbol,
+                            sub: c.symbol,
+                          }))}
+                          placeholder="Search currency…"
+                        />
                       </div>
                       <div>
                         <Label>Language</Label>
-                        <select
-                          className="mt-1 w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+                        <SearchableSelect
                           value={settings.app_language}
-                          onChange={e => set("app_language")(e.target.value)}
-                        >
-                          {LANGUAGES.map(l => (
-                            <option key={l.code} value={l.code}>{l.label}</option>
-                          ))}
-                        </select>
+                          onChange={set("app_language")}
+                          options={LANGUAGE_LIST.map(l => ({
+                            value: l.code,
+                            label: l.label,
+                            left: l.flag,
+                          }))}
+                          placeholder="Search language…"
+                        />
                       </div>
                     </div>
                     <div>

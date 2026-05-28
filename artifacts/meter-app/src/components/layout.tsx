@@ -1,6 +1,6 @@
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/lib/auth";
-import { Activity, LayoutDashboard, Zap, CreditCard, LogOut, Menu, X, Bell, UserCog } from "lucide-react";
+import { Activity, LayoutDashboard, Zap, LogOut, Menu, X, Bell, UserCog, Settings2 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { useGetAlerts } from "@workspace/api-client-react";
@@ -20,6 +20,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { href: "/meters", label: "My Meters", icon: Activity },
     { href: "/recharge", label: "Recharge", icon: Zap },
+    { href: "/settings", label: "Settings", icon: Settings2 },
   ];
 
   return (
